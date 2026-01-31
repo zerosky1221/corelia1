@@ -14,9 +14,8 @@ export interface Auction {
   description: string;
   images: string[];
   category: string;
-  condition: string;
   startingPrice: number;
-  currentPrice: number;
+  currentBid: number;
   reservePrice?: number;
   buyNowPrice?: number;
   minBidIncrement: number;
@@ -58,11 +57,11 @@ export interface CreateAuctionInput {
   description: string;
   images: string[];
   category: string;
-  condition: string;
   startingPrice: number;
   reservePrice?: number;
   buyNowPrice?: number;
   duration: string; // e.g., "7d", "3d", "24h"
+  autoExtend?: boolean;
 }
 
 export interface PlaceBidInput {

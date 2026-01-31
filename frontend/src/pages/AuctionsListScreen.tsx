@@ -5,7 +5,17 @@ import { useTheme } from '../contexts/ThemeContext';
 import { Layout } from '../components/layout/Layout';
 import { auctionsApi, Auction } from '../api/auctions.api';
 
-const CATEGORIES = ['All', 'Electronics', 'Collectibles', 'Art', 'Gaming', 'Fashion', 'Other'];
+const CATEGORIES = [
+  { value: 'All', label: 'All' },
+  { value: 'ACCOUNT', label: 'Account' },
+  { value: 'DOMAIN', label: 'Domain' },
+  { value: 'LICENSE', label: 'License' },
+  { value: 'NFT', label: 'NFT' },
+  { value: 'SOFTWARE', label: 'Software' },
+  { value: 'TELEGRAM_GIFT', label: 'Gift' },
+  { value: 'USERNAME', label: 'Username' },
+  { value: 'OTHER', label: 'Other' },
+];
 const SORT_OPTIONS = [
   { value: 'endingSoon', label: 'Ending Soon' },
   { value: 'newlyListed', label: 'Newly Listed' },
@@ -140,15 +150,15 @@ export function AuctionsListScreen() {
         <div className="flex gap-2 overflow-x-auto pb-2 -mx-6 px-6 scrollbar-hide">
           {CATEGORIES.map((cat) => (
             <button
-              key={cat}
-              onClick={() => setCategory(cat)}
+              key={cat.value}
+              onClick={() => setCategory(cat.value)}
               className="px-4 py-2 rounded-full text-sm whitespace-nowrap"
               style={{
-                backgroundColor: category === cat ? colors.primary : colors.surface,
-                color: category === cat ? colors.background : colors.textSecondary,
+                backgroundColor: category === cat.value ? colors.primary : colors.surface,
+                color: category === cat.value ? colors.background : colors.textSecondary,
               }}
             >
-              {cat}
+              {cat.label}
             </button>
           ))}
         </div>
@@ -244,7 +254,7 @@ export function AuctionsListScreen() {
                         className="text-xl font-semibold"
                         style={{ fontFamily: 'Fraunces, serif', color: colors.text }}
                       >
-                        ${auction.currentPrice.toLocaleString()}
+                        ${(auction.currentBid || auction.startingPrice).toLocaleString()}
                       </p>
                     </div>
                     <div className="flex items-center gap-4 text-xs" style={{ color: colors.textSecondary }}>

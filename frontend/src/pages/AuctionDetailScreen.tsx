@@ -40,7 +40,7 @@ export function AuctionDetailScreen() {
       setLoading(true);
       const data = await auctionsApi.getById(id!);
       setAuction(data);
-      setBidAmount(String(auctionsApi.getNextMinBid(data.currentPrice)));
+      setBidAmount(String(auctionsApi.getNextMinBid(data.currentBid || data.startingPrice)));
       setTimeRemaining(auctionsApi.getTimeRemaining(data.endTime));
     } catch (error) {
       console.error('Failed to load auction:', error);
@@ -57,7 +57,7 @@ export function AuctionDetailScreen() {
     if (!auction) return;
 
     const amount = parseFloat(bidAmount);
-    const minBid = auctionsApi.getNextMinBid(auction.currentPrice);
+    const minBid = auctionsApi.getNextMinBid(auction.currentBid);
 
     if (amount < minBid) {
       setError(`Minimum bid is $${minBid}`);
@@ -108,7 +108,7 @@ export function AuctionDetailScreen() {
 
   const isOwner = user?.id === auction?.sellerId;
   const canBid = !isOwner && auction?.status === 'ACTIVE' && !timeRemaining.isEnded;
-  const fees = auction ? auctionsApi.calculateFees(auction.currentPrice) : null;
+  const fees = auction ? auctionsApi.calculateFees(auction.currentBid) : null;
 
   if (loading) {
     return (
@@ -246,13 +246,13 @@ export function AuctionDetailScreen() {
                 className="text-3xl font-semibold"
                 style={{ fontFamily: 'Fraunces, serif', color: colors.text }}
               >
-                ${auction.currentPrice.toLocaleString()}
+                ${auction.currentBid.toLocaleString()}
               </p>
               <p className="text-sm mt-1" style={{ color: colors.textSecondary }}>
                 {auction.bidCount} bid{auction.bidCount !== 1 ? 's' : ''}
               </p>
             </div>
-            {auction.reservePrice && auction.currentPrice < auction.reservePrice && (
+            {auction.reservePrice && auction.currentBid < auction.reservePrice && (
               <div
                 className="px-3 py-1.5 rounded-lg"
                 style={{ backgroundColor: `${colors.warning}20` }}
@@ -308,10 +308,6 @@ export function AuctionDetailScreen() {
         >
           <h3 className="font-medium mb-3" style={{ color: colors.text }}>Details</h3>
           <div className="space-y-2">
-            <div className="flex justify-between">
-              <span className="text-sm" style={{ color: colors.textSecondary }}>Condition</span>
-              <span className="text-sm font-medium" style={{ color: colors.text }}>{auction.condition}</span>
-            </div>
             <div className="flex justify-between">
               <span className="text-sm" style={{ color: colors.textSecondary }}>Starting Price</span>
               <span className="text-sm font-medium" style={{ color: colors.text }}>
@@ -441,11 +437,11 @@ export function AuctionDetailScreen() {
                   onChange={(e) => setBidAmount(e.target.value)}
                   className="flex-1 py-3 bg-transparent outline-none text-lg"
                   style={{ color: colors.text }}
-                  min={auctionsApi.getNextMinBid(auction.currentPrice)}
+                  min={auctionsApi.getNextMinBid(auction.currentBid)}
                 />
               </div>
               <p className="text-xs mt-1" style={{ color: colors.textSecondary }}>
-                Min: ${auctionsApi.getNextMinBid(auction.currentPrice)}
+                Min: ${auctionsApi.getNextMinBid(auction.currentBid)}
               </p>
             </div>
 

@@ -6,8 +6,17 @@ import { useAuthStore } from '../store/authStore';
 import { auctionsApi, CreateAuctionInput } from '../api/auctions.api';
 import { apiClient } from '../api/client';
 
-const CATEGORIES = ['Electronics', 'Collectibles', 'Art', 'Gaming', 'Fashion', 'Other'];
-const CONDITIONS = ['New', 'Like New', 'Excellent', 'Good', 'Fair'];
+const CATEGORIES = [
+  { value: 'ACCOUNT', label: 'Account' },
+  { value: 'DOMAIN', label: 'Domain' },
+  { value: 'LICENSE', label: 'License' },
+  { value: 'NFT', label: 'NFT' },
+  { value: 'SOFTWARE', label: 'Software' },
+  { value: 'TELEGRAM_GIFT', label: 'Telegram Gift' },
+  { value: 'STICKER', label: 'Sticker' },
+  { value: 'USERNAME', label: 'Username' },
+  { value: 'OTHER', label: 'Other' },
+];
 const DURATIONS = [
   { value: '1d', label: '1 Day' },
   { value: '3d', label: '3 Days' },
@@ -27,11 +36,11 @@ export function CreateAuctionScreen() {
     description: '',
     images: [],
     category: '',
-    condition: '',
     startingPrice: 0,
     reservePrice: undefined,
     buyNowPrice: undefined,
     duration: '7d',
+    autoExtend: true,
   });
 
   const [uploading, setUploading] = useState(false);
@@ -94,10 +103,6 @@ export function CreateAuctionScreen() {
     }
     if (!form.category) {
       setError('Please select a category');
-      return;
-    }
-    if (!form.condition) {
-      setError('Please select condition');
       return;
     }
     if (!form.startingPrice || form.startingPrice <= 0) {
@@ -225,48 +230,26 @@ export function CreateAuctionScreen() {
           />
         </div>
 
-        {/* Category & Condition */}
-        <div className="grid grid-cols-2 gap-4 mb-4">
-          <div>
-            <label className="block text-sm mb-2" style={{ color: colors.textSecondary }}>
-              Category *
-            </label>
-            <select
-              value={form.category}
-              onChange={(e) => setForm({ ...form, category: e.target.value })}
-              className="w-full px-4 py-3 rounded-xl border outline-none"
-              style={{
-                backgroundColor: colors.surface,
-                borderColor: colors.surfaceBorder,
-                color: colors.text,
-              }}
-            >
-              <option value="">Select</option>
-              {CATEGORIES.map((cat) => (
-                <option key={cat} value={cat}>{cat}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="block text-sm mb-2" style={{ color: colors.textSecondary }}>
-              Condition *
-            </label>
-            <select
-              value={form.condition}
-              onChange={(e) => setForm({ ...form, condition: e.target.value })}
-              className="w-full px-4 py-3 rounded-xl border outline-none"
-              style={{
-                backgroundColor: colors.surface,
-                borderColor: colors.surfaceBorder,
-                color: colors.text,
-              }}
-            >
-              <option value="">Select</option>
-              {CONDITIONS.map((cond) => (
-                <option key={cond} value={cond}>{cond}</option>
-              ))}
-            </select>
-          </div>
+        {/* Category */}
+        <div className="mb-4">
+          <label className="block text-sm mb-2" style={{ color: colors.textSecondary }}>
+            Category *
+          </label>
+          <select
+            value={form.category}
+            onChange={(e) => setForm({ ...form, category: e.target.value })}
+            className="w-full px-4 py-3 rounded-xl border outline-none"
+            style={{
+              backgroundColor: colors.surface,
+              borderColor: colors.surfaceBorder,
+              color: colors.text,
+            }}
+          >
+            <option value="">Select</option>
+            {CATEGORIES.map((cat) => (
+              <option key={cat.value} value={cat.value}>{cat.label}</option>
+            ))}
+          </select>
         </div>
 
         {/* Duration */}
