@@ -1,0 +1,9 @@
+{
+  "projects": [
+    {
+      "name": "escrow",
+      "path": "./sources/escrow.tact",
+      "output": "./build"
+    }
+  ]
+}

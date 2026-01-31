@@ -1,0 +1,47 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: corelia-postgres
+    environment:
+      POSTGRES_USER: corelia
+      POSTGRES_PASSWORD: corelia_password
+      POSTGRES_DB: corelia
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U corelia"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build: ./backend
+    container_name: corelia-backend
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: postgresql://corelia:corelia_password@postgres:5432/corelia
+      JWT_SECRET: your-super-secret-key-change-in-production
+      TELEGRAM_BOT_TOKEN: your-bot-token
+      NODE_ENV: development
+      PORT: 3000
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./backend/uploads:/app/uploads
+
+  frontend:
+    build: ./frontend
+    container_name: corelia-frontend
+    ports:
+      - "5173:5173"
+    environment:
+      VITE_API_URL: http://localhost:3000
+
+volumes:
+  postgres_data:

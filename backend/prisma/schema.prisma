@@ -1,0 +1,460 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id             String   @id @default(uuid())
+
+  // Auth
+  telegramId     BigInt   @unique
+  email          String?  @unique
+  passwordHash   String?
+
+  // Profile
+  username       String?
+  firstName      String
+  lastName       String?
+  avatarUrl      String?
+
+  // Wallet
+  walletAddress    String?
+  walletConnected  Boolean  @default(false)
+
+  // Verification
+  telegramVerified  Boolean  @default(false)
+  identityVerified  Boolean  @default(false)
+  addressVerified   Boolean  @default(false)
+  bankLinked        Boolean  @default(false)
+
+  // Trust Score
+  trustScore        Int      @default(0)
+  verificationLevel Int      @default(0)
+
+  // Balance
+  balance        Decimal  @default(0) @db.Decimal(18, 2)
+  frozenBalance  Decimal  @default(0) @db.Decimal(18, 2)
+
+  // Stats
+  rating         Decimal  @default(5.0) @db.Decimal(2, 1)
+  dealsCompleted Int      @default(0)
+  monthlyVolume  Decimal  @default(0) @db.Decimal(18, 2)
+  totalVolume    Decimal  @default(0) @db.Decimal(18, 2)
+
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  // Relations
+  documents        Document[]
+  assets           Asset[]
+  dealsAsBuyer     Deal[]        @relation("BuyerDeals")
+  dealsAsSeller    Deal[]        @relation("SellerDeals")
+  messages         Message[]
+  reviewsGiven     Review[]      @relation("ReviewerReviews")
+  reviewsReceived  Review[]      @relation("ReviewedReviews")
+  transactions     Transaction[]
+
+  // Auction relations
+  auctions         Auction[]      @relation("SellerAuctions")
+  bids             Bid[]
+  wonAuctions      Auction[]      @relation("WinnerAuctions")
+  watchedAuctions  AuctionWatcher[]
+
+  // Notifications
+  notifications    Notification[]
+
+  // Referral system
+  referralCode     String?        @unique
+  referredById     String?
+  referredBy       User?          @relation("Referrals", fields: [referredById], references: [id])
+  referrals        User[]         @relation("Referrals")
+  referralEarnings Decimal        @default(0) @db.Decimal(18, 2)
+}
+
+model Document {
+  id          String   @id @default(uuid())
+
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  type        String   // passport, id_card, driver_license, utility_bill, bank_statement
+  status      String   @default("pending") // pending, approved, rejected
+  fileUrl     String
+
+  reviewedAt  DateTime?
+  reviewNotes String?
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([userId])
+}
+
+model Asset {
+  id             String        @id @default(uuid())
+  title          String
+  description    String
+  category       AssetCategory
+  assetType      String        @default("digital") // physical, digital, real_estate
+  price          Decimal       @db.Decimal(18, 2)
+  condition      String?
+  year           String?
+  location       String?
+  status         AssetStatus   @default(ACTIVE)
+  images         String[]
+  metadata       Json?
+  blockchainHash String?
+
+  // Verification
+  verified    Boolean   @default(false)
+  verifiedAt  DateTime?
+
+  // Blockchain
+  txHash      String?
+  tokenId     String?
+
+  sellerId String
+  seller   User   @relation(fields: [sellerId], references: [id])
+
+  deals Deal[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([sellerId])
+  @@index([category])
+  @@index([status])
+}
+
+model Deal {
+  id     String     @id @default(uuid())
+  status DealStatus @default(PENDING_PAYMENT)
+
+  // Asset (optional - can be custom deal without marketplace asset)
+  assetId String?
+  asset   Asset?  @relation(fields: [assetId], references: [id])
+
+  // Custom asset info (when not from marketplace)
+  customAssetName   String?
+  customAssetType   String?
+  customDescription String?
+  customImages      String[]
+
+  buyerId String
+  buyer   User   @relation("BuyerDeals", fields: [buyerId], references: [id])
+
+  sellerId String?
+  seller   User?   @relation("SellerDeals", fields: [sellerId], references: [id])
+
+  // Pricing
+  amount         Decimal    @db.Decimal(18, 2)
+  platformFee    Decimal    @default(0) @db.Decimal(18, 2)
+  escrowFee      Decimal    @default(0) @db.Decimal(18, 2)
+  totalAmount    Decimal    @default(0) @db.Decimal(18, 2)
+  fee            Decimal    @default(0) @db.Decimal(18, 2) // Legacy field for compatibility
+
+  // Terms
+  useEscrow         Boolean  @default(true)
+  deliveryTerms     String?
+  inspectionPeriod  Int      @default(3)
+
+  // Confirmations
+  buyerConfirmed    Boolean  @default(false)
+  sellerConfirmed   Boolean  @default(false)
+
+  // Blockchain
+  txHash        String?
+  escrowAddress String?
+
+  // Counterparty invite
+  counterpartyEmail String?
+  inviteToken       String?
+  inviteSentAt      DateTime?
+
+  messages     Message[]
+  review       Review?
+  dispute      Dispute?
+  transactions Transaction[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([buyerId])
+  @@index([sellerId])
+  @@index([status])
+}
+
+model Message {
+  id          String      @id @default(uuid())
+  message     String
+  type        MessageType @default(TEXT)
+  attachments String[]
+
+  dealId String
+  deal   Deal   @relation(fields: [dealId], references: [id])
+
+  senderId String?
+  sender   User?   @relation(fields: [senderId], references: [id])
+
+  readAt    DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([dealId])
+}
+
+model Review {
+  id      String  @id @default(uuid())
+  rating  Int
+  comment String?
+
+  dealId String @unique
+  deal   Deal   @relation(fields: [dealId], references: [id])
+
+  reviewerId String
+  reviewer   User   @relation("ReviewerReviews", fields: [reviewerId], references: [id])
+
+  reviewedId String
+  reviewed   User   @relation("ReviewedReviews", fields: [reviewedId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@index([reviewedId])
+}
+
+model Dispute {
+  id         String        @id @default(uuid())
+  reason     String
+  status     DisputeStatus @default(OPEN)
+  resolution String?
+
+  dealId String @unique
+  deal   Deal   @relation(fields: [dealId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Transaction {
+  id            String          @id @default(uuid())
+  type          TransactionType
+  amount        Decimal         @db.Decimal(18, 2)
+  balanceBefore Decimal         @db.Decimal(18, 2)
+  balanceAfter  Decimal         @db.Decimal(18, 2)
+  description   String?
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
+
+  dealId String?
+  deal   Deal?   @relation(fields: [dealId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([type])
+}
+
+enum AssetCategory {
+  ACCOUNT
+  DOMAIN
+  LICENSE
+  NFT
+  SOFTWARE
+  TELEGRAM_GIFT
+  STICKER
+  USERNAME
+  OTHER
+}
+
+enum AssetStatus {
+  ACTIVE
+  RESERVED
+  SOLD
+  CANCELLED
+}
+
+enum DealStatus {
+  PENDING
+  PENDING_PAYMENT
+  AWAITING_SELLER
+  AWAITING_PAYMENT
+  IN_ESCROW
+  PAYMENT_HELD
+  SHIPPED
+  DELIVERED
+  ASSET_TRANSFERRED
+  CONFIRMED
+  COMPLETED
+  DISPUTED
+  CANCELLED
+  REFUNDED
+}
+
+enum MessageType {
+  TEXT
+  SYSTEM
+  PROOF
+  IMAGE
+}
+
+enum TransactionType {
+  DEPOSIT
+  WITHDRAWAL
+  ESCROW_HOLD
+  ESCROW_RELEASE
+  ESCROW_REFUND
+  FEE
+}
+
+enum DisputeStatus {
+  OPEN
+  RESOLVED
+  CLOSED
+}
+
+// ==================== AUCTION SYSTEM ====================
+
+model Auction {
+  id              String        @id @default(uuid())
+
+  // Item details
+  title           String
+  description     String
+  category        AssetCategory
+  images          String[]
+
+  // Pricing
+  startingPrice   Decimal       @db.Decimal(18, 2)
+  reservePrice    Decimal?      @db.Decimal(18, 2)  // Hidden minimum price
+  buyNowPrice     Decimal?      @db.Decimal(18, 2)  // Instant purchase price
+  currentBid      Decimal       @default(0) @db.Decimal(18, 2)
+  bidIncrement    Decimal       @default(1) @db.Decimal(18, 2)
+
+  // Timing
+  startTime       DateTime      @default(now())
+  endTime         DateTime
+  autoExtend      Boolean       @default(true)  // Extend if bid in last 5 min
+  extendMinutes   Int           @default(5)
+
+  // Status
+  status          AuctionStatus @default(ACTIVE)
+
+  // Seller
+  sellerId        String
+  seller          User          @relation("SellerAuctions", fields: [sellerId], references: [id])
+
+  // Winner (set when auction ends)
+  winnerId        String?
+  winner          User?         @relation("WinnerAuctions", fields: [winnerId], references: [id])
+  winningBidId    String?       @unique
+  winningBid      Bid?          @relation("WinningBid", fields: [winningBidId], references: [id])
+
+  // Stats
+  bidCount        Int           @default(0)
+  watcherCount    Int           @default(0)
+  viewCount       Int           @default(0)
+
+  // Fees
+  sellerFee       Decimal       @default(0) @db.Decimal(18, 2)  // 2.5%
+  buyerFee        Decimal       @default(0) @db.Decimal(18, 2)  // 1%
+
+  // Relations
+  bids            Bid[]         @relation("AuctionBids")
+  watchers        AuctionWatcher[]
+
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([sellerId])
+  @@index([status])
+  @@index([endTime])
+  @@index([category])
+}
+
+model Bid {
+  id          String   @id @default(uuid())
+
+  auctionId   String
+  auction     Auction  @relation("AuctionBids", fields: [auctionId], references: [id], onDelete: Cascade)
+
+  bidderId    String
+  bidder      User     @relation(fields: [bidderId], references: [id])
+
+  amount      Decimal  @db.Decimal(18, 2)
+  maxBid      Decimal? @db.Decimal(18, 2)  // For auto-bidding
+
+  isAutoBid   Boolean  @default(false)
+  isWinning   Boolean  @default(false)
+
+  // Winning bid relation (reverse of Auction.winningBid)
+  wonAuction  Auction? @relation("WinningBid")
+
+  createdAt   DateTime @default(now())
+
+  @@index([auctionId])
+  @@index([bidderId])
+  @@index([amount])
+}
+
+model AuctionWatcher {
+  id        String   @id @default(uuid())
+
+  auctionId String
+  auction   Auction  @relation(fields: [auctionId], references: [id], onDelete: Cascade)
+
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([auctionId, userId])
+  @@index([userId])
+}
+
+enum AuctionStatus {
+  DRAFT
+  ACTIVE
+  ENDED
+  SOLD
+  CANCELLED
+  NO_SALE  // Ended without meeting reserve
+}
+
+// ==================== NOTIFICATION SYSTEM ====================
+
+model Notification {
+  id          String   @id @default(uuid())
+
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  type        String   // deal_created, auction_outbid, new_message, etc.
+  title       String
+  message     String
+
+  // Links
+  actionUrl   String?
+  actionText  String?
+
+  // Reference to related entity
+  referenceType String? // deal, auction, asset, user
+  referenceId   String?
+
+  // Status
+  read        Boolean  @default(false)
+  readAt      DateTime?
+
+  // Metadata
+  data        Json?
+  imageUrl    String?
+
+  createdAt   DateTime @default(now())
+
+  @@index([userId])
+  @@index([read])
+  @@index([type])
+}
